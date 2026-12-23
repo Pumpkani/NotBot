@@ -1,0 +1,64 @@
+interface: auto
+
+alerts:
+  enabled: true
+  delay-ticks: 40
+  minimum-risk: 0
+  sound: true
+
+privacy:
+  mask-addresses: false
+
+lookup:
+  enabled: false
+  api-key: ''
+  block-vpn: false
+  cache-days: 7
+
+flood:
+  enabled: true
+  new-players: 12
+  seconds: 10
+  cooldown-seconds: 120
+  require-ping: true
+  hide-join-messages: true
+
+limits:
+  accounts-per-address: 4
+  attempts-per-address: 8
+  attempts-seconds: 30
+  established-minutes: 30
+
+check:
+  mode: risky
+  risk: 50
+  seconds: 45
+  attempts: 3
+
+names:
+  block: false
+  patterns:
+    - '(?i)^(mc)?bot[_-]?\d+$'
+    - '(?i)^.*(spam|raid|flood)bot.*$'
+
+risk:
+  auto-kick: 0
+  weights:
+    vpn: 35
+    hosting: 30
+    shared-address: 25
+    many-accounts: 15
+    new-player: 5
+    no-ping: 10
+    direct-address: 5
+    no-brand: 15
+    join-burst: 20
+    name-pattern: 25
+    similar-names: 25
+    no-skin: 5
+    idle: 15
+    low-view-distance: 10
+    rejoining: 10
+
+log:
+  keep-days: 30

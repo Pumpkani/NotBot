@@ -1,0 +1,19 @@
+name: NotBot
+version: '${version}'
+main: dev.bytelabs.notbot.NotBot
+api-version: '1.21'
+description: Know who is joining and keep the bots out.
+author: Pumpkani
+website: https://discord.gg/FM3c7VHfGw
+commands:
+  notbot:
+    description: Open the NotBot dashboard.
+    usage: /notbot help
+    aliases: [nb, antibot]
+permissions:
+  notbot.admin:
+    description: Join alerts, player overviews and every NotBot command.
+    default: op
+  notbot.bypass:
+    description: Never asked to complete a human check and never kicked by risk score.
+    default: false

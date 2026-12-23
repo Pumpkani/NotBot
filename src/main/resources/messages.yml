@@ -1,0 +1,46 @@
+prefix: '<main><b>NOTBOT</b> ▶ '
+
+kick:
+  lockdown: |-
+    <main><b>SERVER LOCKED</b>
+    <gray>New players can't join right now.
+    <gray>Please try again <accent>a little later<gray>.
+  verify: |-
+    <main><b>QUICK CHECK</b>
+    <gray>The server is getting a lot of joins.
+    <gray>Go back, <accent>refresh your multiplayer list<gray> and join again.
+  busy: |-
+    <main><b>SERVER BUSY</b>
+    <gray>The server is getting a lot of joins.
+    <gray>Please try again in <accent>a minute<gray>.
+  throttled: |-
+    <main><b>SLOW DOWN</b>
+    <gray>You're joining too quickly.
+    <gray>Wait <accent>{seconds} seconds<gray> and try again.
+  accounts: |-
+    <main><b>TOO MANY ACCOUNTS</b>
+    <gray>Only <accent>{limit}<gray> accounts can play from one address.
+  vpn: |-
+    <main><b>VPN DETECTED</b>
+    <gray>Turn off your <accent>VPN or proxy<gray> and join again.
+  name: |-
+    <main><b>NAME NOT ALLOWED</b>
+    <gray>Your name looks like a bot account.
+    <gray>Contact the staff if this is a mistake.
+  risk: |-
+    <main><b>JOIN REFUSED</b>
+    <gray>Your connection looks like a bot.
+    <gray>Contact the staff if this is a mistake.
+  check-failed: |-
+    <main><b>CHECK FAILED</b>
+    <gray>That wasn't the right item. Join again for another try.
+  check-timeout: |-
+    <main><b>CHECK EXPIRED</b>
+    <gray>You ran out of time. Join again for another try.
+  kicked: |-
+    <main><b>KICKED</b>
+    <gray>{reason}
+  banned: |-
+    <main><b>BANNED</b>
+    <gray>{reason}
+    <gray>Length: <accent>{length}
