@@ -77,14 +77,6 @@ Every new player gets a human check on their first join, where they have to clic
 
 There is also a limit on accounts per IP and on how often someone can retry. The human check stops basic bots, but someone could write one that solves it, so don't rely on it alone.
 
-## Account classes
-
-Class A is a normal player.
-
-Class B is an account NotBot marked as a bot, because it failed the human check 3 times in a day or got a risk score of 85 or more. Staff can't mark accounts by hand. When a Class B account joins, staff get a warning with buttons to ban, mute or kick it. If it was a mistake, click [Not a bot].
-
-Class C is a small blacklist built into NotBot for accounts behind serious botting. It is a list of UUIDs in ClassCCheck.java. These accounts are banned on every server that runs NotBot, and there is no command or setting to unban them.
-
 ## Shared bot list
 
 NotBot downloads database/bots.json from this repository every 30 minutes, so bots found on one server are known on the others. Accounts on it get the Class B warning, they are not banned automatically. The Report bot button in a player's overview opens a filled in GitHub issue with the name, UUID and reason, never an IP. Nothing is added until it has been approved. You can turn the list off with shared-list in config.yml.
