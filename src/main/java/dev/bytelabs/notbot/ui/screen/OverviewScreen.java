@@ -2,8 +2,11 @@ package dev.bytelabs.notbot.ui.screen;
 
 import com.destroystokyo.paper.ClientOption;
 import dev.bytelabs.notbot.NotBot;
+import dev.bytelabs.notbot.data.AccountClass;
 import dev.bytelabs.notbot.data.Incident;
 import dev.bytelabs.notbot.data.PlayerRecord;
+import dev.bytelabs.notbot.guard.BotList;
+import dev.bytelabs.notbot.guard.ClassCCheck;
 import dev.bytelabs.notbot.join.Risk;
 import dev.bytelabs.notbot.join.Session;
 import dev.bytelabs.notbot.lookup.NetworkInfo;
@@ -24,6 +27,7 @@ import org.bukkit.entity.Player;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.UUID;
 
 public final class OverviewScreen {
@@ -42,11 +46,12 @@ public final class OverviewScreen {
     }
 
     private void load(CommandSender viewer, PlayerRecord record) {
-        plugin.then(plugin.store().related(record.id()).thenCombine(plugin.lookup().find(record.address()),
-            (related, network) -> build(viewer, record, related, network.orElse(null))), screen -> plugin.ui().show(viewer, screen));
+        plugin.then(plugin.store().related(record.id()).thenCombine(plugin.lookup().find(record.address()), Details::new)
+            .thenCombine(plugin.store().countWarnings(record.id()), (details, warnings) ->
+                build(viewer, record, details.related(), details.network().orElse(null), warnings)), screen -> plugin.ui().show(viewer, screen));
     }
 
-    private Screen build(CommandSender viewer, PlayerRecord stored, List<PlayerRecord> related, NetworkInfo network) {
+    private Screen build(CommandSender viewer, PlayerRecord stored, List<PlayerRecord> related, NetworkInfo network, int warnings) {
         Session session = plugin.joins().session(stored.id());
         Player player = Bukkit.getPlayer(stored.id());
         PlayerRecord record = session == null ? stored : session.record();
@@ -54,6 +59,8 @@ public final class OverviewScreen {
 
         List<Component> caption = new ArrayList<>();
         caption.add(Text.of("<accent>{name}", "name", record.name()));
+        AccountClass type = plugin.bots().classify(record);
+        caption.add(Text.of("<" + type.colour() + ">Class {letter}<gray> · {label}", "letter", type.letter(), "label", type.label()));
         if (session != null) {
             Risk risk = session.risk();
             caption.add(bar(risk));
@@ -69,7 +76,7 @@ public final class OverviewScreen {
             screen.section(Icon.BRAND, "Client", client(player));
             screen.section(Icon.RISK, "Signals", signals(session.risk()));
         }
-        screen.section(Icon.CLOCK, "History", history(record, session, related));
+        screen.section(Icon.CLOCK, "History", history(record, session, related, warnings));
         buttons(screen, viewer, record, player != null);
         return screen.exit(Button.run(Icon.BACK, "Dashboard", "Open the dashboard", plugin.screens().dashboard()::open));
     }
@@ -127,7 +134,7 @@ public final class OverviewScreen {
         }).toList();
     }
 
-    private List<Component> history(PlayerRecord record, Session session, List<PlayerRecord> related) {
+    private List<Component> history(PlayerRecord record, Session session, List<PlayerRecord> related, int warnings) {
         List<Component> lines = new ArrayList<>();
         long playtime = record.playtime() + (session == null ? 0 : session.seconds());
         lines.add(Text.of("<icon:star>First seen <accent>{time}<gray> · Joins <accent>{joins}", "time", Durations.ago(record.firstSeen()),
@@ -141,6 +148,10 @@ public final class OverviewScreen {
         lines.add(Text.of("<icon:check>Human check {state}<gray> · Trusted {trusted}", "state",
             session != null && plugin.check().waiting(record.id()) ? Text.of("<warn>waiting") : record.verified() ? Text.of("<good>passed")
                 : Text.of("<dim>not taken"), "trusted", yes(record.trusted())));
+        lines.add(Text.of("<icon:warn>Warnings <accent>{warnings}<gray> · Muted {muted}", "warnings", warnings,
+            "muted", yes(plugin.mutes().find(record.id()) != null)));
+        plugin.bots().find(record.id()).ifPresent(mark -> lines.add(Text.of("<icon:bot><high>Marked as a bot<gray> · {reason} · {source}",
+            "reason", mark.reason(), "source", mark.shared() ? "shared list" : "this server")));
         String names = String.join(", ", related.stream().limit(4).map(PlayerRecord::name).toList());
         lines.add(related.isEmpty() ? Text.of("<icon:accounts><dim>No other accounts on this address")
             : Text.of("<icon:accounts>Other accounts <warn>{names}{more}", "names", names, "more", related.size() > 4 ? " +" + (related.size() - 4) : ""));
@@ -149,6 +160,15 @@ public final class OverviewScreen {
 
     private void buttons(Screen screen, CommandSender viewer, PlayerRecord record, boolean online) {
         PunishScreen punish = plugin.screens().punish();
+        if (online) {
+            add(screen, Button.run(Icon.WARN, "<warn>Warn", "Show them a warning", player -> punish.open(player, record, PunishScreen.Type.WARN)));
+        }
+        add(screen, plugin.mutes().find(record.id()) == null
+            ? Button.run(Icon.MUTE, "<warn>Mute", "Stop them from chatting", player -> punish.open(player, record, PunishScreen.Type.MUTE))
+            : Button.run(Icon.MUTE, "<good>Unmute", "Let them chat again", player -> {
+                plugin.punisher().unmute(player, record);
+                open(player, record.id());
+            }));
         if (online) {
             add(screen, Button.run(Icon.KICK, "<main>Kick", "Remove them from the server", player -> punish.open(player, record, PunishScreen.Type.KICK)));
         }
@@ -167,6 +187,8 @@ public final class OverviewScreen {
         add(screen, Button.copy(Icon.ADDRESS, "Copy IP", "Copy the address", record.address()));
         add(screen, Button.copy(Icon.PAPER, "Copy UUID", record.id().toString(), record.id().toString()));
         add(screen, Button.link(Icon.SKIN, "NameMC", "Look up name and skin history", "https://namemc.com/profile/" + record.id()));
+        plugin.bots().find(record.id()).filter(BotList::reportable).ifPresent(mark -> add(screen,
+            Button.link(Icon.BOT, "<high>Report bot", "Suggest this account for the shared bot list", plugin.bots().report(mark))));
         add(screen, Button.run(Icon.REFRESH, "Refresh", "Load the latest details", player -> open(player, record.id())));
     }
 
@@ -175,6 +197,13 @@ public final class OverviewScreen {
     }
 
     public void trust(CommandSender staff, PlayerRecord target, boolean trusted) {
+        if (ClassCCheck.matches(target.id())) {
+            plugin.messages().send(staff, "<icon:lock><accent>{name}<gray> is Class C and can't be trusted.", "name", target.name());
+            return;
+        }
+        if (trusted) {
+            plugin.bots().clear(target.id());
+        }
         Session session = plugin.joins().session(target.id());
         PlayerRecord updated = (session == null ? target : session.record()).withTrusted(trusted);
         plugin.store().save(updated);
@@ -215,6 +244,9 @@ public final class OverviewScreen {
     static Component bar(Risk risk) {
         int filled = Math.round(risk.score() * BAR / 100f);
         return Text.of("<" + risk.level().colour() + ">{on}<dim>{off}", "on", "|".repeat(filled), "off", "|".repeat(BAR - filled));
+    }
+
+    private record Details(List<PlayerRecord> related, Optional<NetworkInfo> network) {
     }
 
     private static Component yes(boolean value) {

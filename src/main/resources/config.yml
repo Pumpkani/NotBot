@@ -30,10 +30,21 @@ limits:
   established-minutes: 30
 
 check:
-  mode: risky
+  mode: new
   risk: 50
   seconds: 45
-  attempts: 3
+  attempts: 2
+  rounds: 2
+  retry-minutes: 2
+
+bots:
+  shared-list: true
+  list-url: 'https://raw.githubusercontent.com/Pumpkani/NotBot/main/database/bots.json'
+  mark-risk: 85
+  mark-failed-checks: 3
+
+mute:
+  commands: [msg, tell, w, whisper, m, pm, dm, t, r, reply, me, say, tm, teammsg, mail, emsg, etell, er, ereply]
 
 names:
   block: false
@@ -44,6 +55,8 @@ names:
 risk:
   auto-kick: 0
   weights:
+    known-bot: 40
+    blacklisted-address: 40
     vpn: 35
     hosting: 30
     shared-address: 25

@@ -33,6 +33,6 @@ class RiskScorerTest {
 
     private static Facts facts(boolean trusted, long playtime, NetworkInfo network, boolean normal, boolean burst, int similar) {
         return new Facts(trusted, false, playtime, playtime == 0, network, 0, 0, normal, false, normal, burst, false, similar,
-            true, false, 10, 1);
+            true, false, 10, 1, false, false);
     }
 }

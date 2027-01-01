@@ -10,6 +10,7 @@ public enum Icon {
     BACK("arrow", Material.ARROW),
     BAN("mace", Material.MACE),
     BLOCKED("barrier", Material.BARRIER),
+    BOT("zombie_spawn_egg", Material.ZOMBIE_SPAWN_EGG),
     BRAND("iron_pickaxe", Material.IRON_PICKAXE),
     CHAT("writable_book", Material.WRITABLE_BOOK),
     CHECK("ender_eye", Material.ENDER_EYE),
@@ -25,6 +26,7 @@ public enum Icon {
     LOCK("trial_key", Material.TRIAL_KEY),
     LOG("book", Material.BOOK),
     MOVEMENT("feather", Material.FEATHER),
+    MUTE("honeycomb", Material.HONEYCOMB),
     NETWORK("lead", Material.LEAD),
     PAPER("paper", Material.PAPER),
     PING("repeater", Material.REPEATER),
@@ -37,6 +39,7 @@ public enum Icon {
     STAR("nether_star", Material.NETHER_STAR),
     TELEPORT("ender_pearl", Material.ENDER_PEARL),
     VIEW("spyglass", Material.SPYGLASS),
+    WARN("goat_horn", Material.GOAT_HORN),
     WARNING("fire_charge", Material.FIRE_CHARGE);
 
     private final String sprite;

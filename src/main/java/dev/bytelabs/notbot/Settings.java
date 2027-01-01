@@ -8,9 +8,11 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.logging.Logger;
 import java.util.regex.Pattern;
 import java.util.regex.PatternSyntaxException;
+import java.util.stream.Collectors;
 
 public record Settings(
     String menus,
@@ -37,6 +39,13 @@ public record Settings(
     int checkRisk,
     int checkSeconds,
     int checkAttempts,
+    int checkRounds,
+    int checkRetry,
+    boolean sharedBots,
+    String botListUrl,
+    int markRisk,
+    int markFailures,
+    Set<String> mutedCommands,
     boolean blockNames,
     List<Pattern> namePatterns,
     int autoKick,
@@ -80,10 +89,17 @@ public record Settings(
             config.getInt("limits.attempts-per-address"),
             Math.max(1, config.getInt("limits.attempts-seconds")),
             Math.max(0, config.getInt("limits.established-minutes")),
-            mode(config.getString("check.mode", "risky"), logger),
+            mode(config.getString("check.mode", "new"), logger),
             config.getInt("check.risk"),
             Math.max(10, config.getInt("check.seconds")),
             Math.max(1, config.getInt("check.attempts")),
+            Math.clamp(config.getInt("check.rounds"), 1, 5),
+            Math.max(0, config.getInt("check.retry-minutes")),
+            config.getBoolean("bots.shared-list"),
+            config.getString("bots.list-url", ""),
+            config.getInt("bots.mark-risk"),
+            config.getInt("bots.mark-failed-checks"),
+            config.getStringList("mute.commands").stream().map(command -> command.toLowerCase(Locale.ROOT)).collect(Collectors.toSet()),
             config.getBoolean("names.block"),
             patterns(config.getStringList("names.patterns"), logger),
             config.getInt("risk.auto-kick"),
@@ -101,8 +117,8 @@ public record Settings(
         try {
             return CheckMode.valueOf(name);
         } catch (IllegalArgumentException e) {
-            logger.warning("Unknown check mode '" + value + "', using risky");
-            return CheckMode.RISKY;
+            logger.warning("Unknown check mode '" + value + "', using new");
+            return CheckMode.NEW;
         }
     }
 

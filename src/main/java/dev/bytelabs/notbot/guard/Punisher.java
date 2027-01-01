@@ -3,11 +3,15 @@ package dev.bytelabs.notbot.guard;
 import com.destroystokyo.paper.profile.PlayerProfile;
 import dev.bytelabs.notbot.NotBot;
 import dev.bytelabs.notbot.data.Incident;
+import dev.bytelabs.notbot.data.Mute;
 import dev.bytelabs.notbot.data.PlayerRecord;
 import dev.bytelabs.notbot.join.Session;
+import dev.bytelabs.notbot.text.Text;
+import dev.bytelabs.notbot.ui.Ui;
 import dev.bytelabs.notbot.util.Addresses;
 import dev.bytelabs.notbot.util.Durations;
 import io.papermc.paper.ban.BanListType;
+import net.kyori.adventure.title.Title;
 import org.bukkit.BanList;
 import org.bukkit.Bukkit;
 import org.bukkit.command.CommandSender;
@@ -21,6 +25,8 @@ import java.util.List;
 public final class Punisher {
 
     private static final String KICK_REASON = "Kicked by staff";
+    private static final String MUTE_REASON = "Muted by staff";
+    private static final String WARN_REASON = "Please follow the rules";
     private static final String BAN_REASON = "Banned by staff";
 
     private final NotBot plugin;
@@ -42,6 +48,52 @@ public final class Punisher {
         plugin.store().log(Incident.Kind.KICK, target.name(), text + " (" + staff.getName() + ")");
         player.kick(plugin.messages().get("kick.kicked", "reason", text));
         plugin.messages().send(staff, "<icon:kick>Kicked <accent>{name}<gray>.", "name", target.name());
+    }
+
+    public void warn(CommandSender staff, PlayerRecord target, String reason) {
+        Player player = Bukkit.getPlayer(target.id());
+        if (player == null) {
+            plugin.messages().send(staff, "<icon:warning><accent>{name}<gray> isn't online.", "name", target.name());
+            return;
+        }
+        if (refused(staff, target)) {
+            return;
+        }
+        String text = reason.isBlank() ? WARN_REASON : reason;
+        plugin.store().warn(target.id(), text);
+        plugin.store().log(Incident.Kind.WARN, target.name(), text + " (" + staff.getName() + ")");
+        plugin.messages().send(player, "<icon:warn><main>You've been warned: <accent>{reason}", "reason", text);
+        player.showTitle(Title.title(Text.of("<main><b>WARNING"), Text.of("{reason}", "reason", text)));
+        Ui.sound(player, "block.note_block.bass", 1f, 0.6f);
+        plugin.messages().send(staff, "<icon:warn>Warned <accent>{name}<gray>.", "name", target.name());
+    }
+
+    public void mute(CommandSender staff, PlayerRecord target, String reason, Duration length) {
+        if (refused(staff, target)) {
+            return;
+        }
+        String text = reason.isBlank() ? MUTE_REASON : reason;
+        Mute mute = new Mute(target.id(), length == null ? Mute.FOREVER : Instant.now().plus(length).toEpochMilli(), text);
+        plugin.mutes().add(mute);
+        plugin.store().log(Incident.Kind.MUTE, target.name(), detail(staff, text, length));
+        Player player = Bukkit.getPlayer(target.id());
+        if (player != null) {
+            plugin.mutes().tell(player, mute);
+        }
+        plugin.messages().send(staff, "<icon:mute>Muted <accent>{name}<gray> · {length}.", "name", target.name(), "length", length(length));
+    }
+
+    public void unmute(CommandSender staff, PlayerRecord target) {
+        if (!plugin.mutes().remove(target.id())) {
+            plugin.messages().send(staff, "<icon:warning><accent>{name}<gray> isn't muted.", "name", target.name());
+            return;
+        }
+        plugin.store().log(Incident.Kind.UNMUTE, target.name(), staff.getName());
+        Player player = Bukkit.getPlayer(target.id());
+        if (player != null) {
+            plugin.messages().send(player, "<icon:confirm>You can talk again.");
+        }
+        plugin.messages().send(staff, "<icon:confirm>Unmuted <accent>{name}<gray>.", "name", target.name());
     }
 
     public void ban(CommandSender staff, PlayerRecord target, String reason, Duration length) {
@@ -104,6 +156,10 @@ public final class Punisher {
             PlayerProfile profile = found.map(record -> Bukkit.createProfile(record.id(), record.name())).orElse(null);
             if (profile == null) {
                 plugin.messages().send(staff, "<icon:warning>No player named <accent>{name}<gray> has joined.", "name", target);
+                return;
+            }
+            if (ClassCCheck.matches(profile.getId())) {
+                plugin.messages().send(staff, "<icon:lock><accent>{name}<gray> is Class C. That ban can't be lifted.", "name", profile.getName());
                 return;
             }
             boolean banned = bans.isBanned(profile);

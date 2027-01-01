@@ -24,6 +24,7 @@ import java.util.Map;
 public final class PunishScreen {
 
     public enum Type {
+        WARN("WARN PLAYER", "Warn", Icon.WARN), MUTE("MUTE PLAYER", "Mute", Icon.MUTE),
         KICK("KICK PLAYER", "Kick", Icon.KICK), BAN("BAN PLAYER", "Ban", Icon.BAN), IP_BAN("BAN IP ADDRESS", "IP ban", Icon.IP_BAN);
 
         private final String title;
@@ -71,8 +72,8 @@ public final class PunishScreen {
             screen.section(Icon.WARNING, "Who this affects", affected(target, accounts));
         }
         screen.field(new Field.Input("reason", Text.of("<icon:chat>Reason"), "", 120));
-        if (type != Type.KICK) {
-            screen.field(new Field.Choice("length", Text.of("<icon:clock>Length"), LENGTHS, "permanent"));
+        if (type != Type.KICK && type != Type.WARN) {
+            screen.field(new Field.Choice("length", Text.of("<icon:clock>Length"), LENGTHS, type == Type.MUTE ? "1h" : "permanent"));
         }
         screen.button(Button.submit(type.icon, "<main>" + type.verb + " " + (type == Type.IP_BAN ? "address" : "player"), "This happens right away",
                 (staff, answers) -> apply(staff, target, type, answers)))
@@ -95,6 +96,8 @@ public final class PunishScreen {
         String reason = answers.text("reason");
         Duration length = Durations.parse(answers.text("length"));
         switch (type) {
+            case WARN -> plugin.punisher().warn(staff, target, reason);
+            case MUTE -> plugin.punisher().mute(staff, target, reason, length);
             case KICK -> plugin.punisher().kick(staff, target, reason);
             case BAN -> plugin.punisher().ban(staff, target, reason, length);
             case IP_BAN -> plugin.punisher().banAddress(staff, target.address(), reason, length);

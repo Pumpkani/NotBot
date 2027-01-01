@@ -19,6 +19,10 @@ You can use /nb, /notbot or /antibot. On its own it opens the dashboard.
 /nb suspects - online players, riskiest first
 /nb alts <player> - accounts that share an IP
 /nb ip <address> - accounts on an IP
+/nb bots - accounts marked as bots
+/nb warn <player> [reason]
+/nb mute <player> [length] [reason]
+/nb unmute <player>
 /nb kick <player> [reason]
 /nb ban <player> [length] [reason]
 /nb ipban <player or ip> [length] [reason]
@@ -43,9 +47,23 @@ notbot.admin gives access to everything and is given to ops by default. notbot.b
 
 How it stops bots
 
-If more than 12 new players try to join within 10 seconds, flood protection turns on. New players then have to refresh their multiplayer list, rejoin, and click the right item to prove they're human. Players who already play on your server can join as normal. You can change these numbers in the config.
+If more than 12 new players try to join within 10 seconds, flood protection turns on. New players then have to refresh their multiplayer list, rejoin, and pass a human check. Players who already play on your server can join as normal. You can change these numbers in the config.
+
+Every new player gets a human check on their first join, where they have to click the right item twice. Failing it means waiting a few minutes before trying again. You can set it to risky players only, attacks only or off in the settings.
 
 There is also a limit on accounts per IP and on how often someone can retry. The human check stops basic bots, but someone could write one that solves it, so don't rely on it alone.
+
+Account classes
+
+Class A is a normal player.
+
+Class B is an account NotBot marked as a bot, because it failed the human check 3 times in a day or got a risk score of 85 or more. Staff can't mark accounts by hand. When a Class B account joins, staff get a warning with buttons to ban, mute or kick it. If it was a mistake, click [Not a bot].
+
+Class C is a small blacklist built into NotBot for accounts behind serious botting. It is a list of UUIDs in ClassCCheck.java. These accounts are banned on every server that runs NotBot, and there is no command or setting to unban them.
+
+Shared bot list
+
+NotBot downloads database/bots.json from this repository every 30 minutes, so bots found on one server are known on the others. Accounts on it get the Class B warning, they are not banned automatically. The Report bot button in a player's overview opens a filled in GitHub issue with the name, UUID and reason, never an IP. Nothing is added until it has been approved. You can turn the list off with shared-list in config.yml.
 
 Config
 
@@ -53,7 +71,7 @@ The main options are in /nb settings and the rest are in config.yml. Kick messag
 
 If you use Velocity or BungeeCord, turn on IP forwarding, otherwise everyone will look like they have the same IP.
 
-NotBot saves names, UUIDs, IPs and playtime in plugins/NotBot/notbot.db.
+NotBot saves names, UUIDs, IPs, playtime, warnings and mutes in plugins/NotBot/notbot.db.
 
 Building
 

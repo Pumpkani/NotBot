@@ -10,6 +10,8 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -19,6 +21,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+import java.util.stream.Stream;
 
 public final class Store implements AutoCloseable {
 
@@ -79,6 +82,34 @@ public final class Store implements AutoCloseable {
                     detail TEXT NOT NULL
                 )""");
             statement.execute("CREATE INDEX IF NOT EXISTS incidents_at ON incidents (at)");
+            statement.execute("""
+                CREATE TABLE IF NOT EXISTS bots (
+                    id TEXT PRIMARY KEY,
+                    name TEXT NOT NULL,
+                    reason TEXT NOT NULL,
+                    at INTEGER NOT NULL
+                )""");
+            statement.execute("""
+                CREATE TABLE IF NOT EXISTS mutes (
+                    id TEXT PRIMARY KEY,
+                    until INTEGER NOT NULL,
+                    reason TEXT NOT NULL
+                )""");
+            statement.execute("""
+                CREATE TABLE IF NOT EXISTS warnings (
+                    player TEXT NOT NULL,
+                    at INTEGER NOT NULL,
+                    reason TEXT NOT NULL
+                )""");
+            statement.execute("CREATE INDEX IF NOT EXISTS warnings_player ON warnings (player)");
+            statement.execute("""
+                CREATE TABLE IF NOT EXISTS failures (
+                    player TEXT NOT NULL,
+                    address TEXT NOT NULL,
+                    at INTEGER NOT NULL
+                )""");
+            statement.execute("CREATE INDEX IF NOT EXISTS failures_player ON failures (player)");
+            statement.execute("CREATE INDEX IF NOT EXISTS failures_address ON failures (address)");
         }
     }
 
@@ -124,6 +155,55 @@ public final class Store implements AutoCloseable {
             row.getBoolean("proxy")), address, oldest).thenApply(Store::first);
     }
 
+    public CompletableFuture<Boolean> sharesAddress(UUID id, Collection<UUID> others) {
+        String marks = String.join(", ", Collections.nCopies(others.size(), "?"));
+        Object[] values = Stream.concat(Stream.of(id), others.stream()).map(UUID::toString).toArray();
+        return query("SELECT 1 FROM addresses own JOIN addresses other ON other.address = own.address WHERE own.player = ? AND other.player IN ("
+            + marks + ") LIMIT 1", row -> true, values).thenApply(rows -> !rows.isEmpty());
+    }
+
+    public CompletableFuture<List<BotMark>> bots() {
+        return query("SELECT * FROM bots", row -> new BotMark(UUID.fromString(row.getString("id")), row.getString("name"),
+            row.getString("reason"), row.getLong("at"), false));
+    }
+
+    public void saveBot(BotMark mark) {
+        update("INSERT OR REPLACE INTO bots (id, name, reason, at) VALUES (?, ?, ?, ?)", mark.id().toString(), mark.name(), mark.reason(), mark.at());
+    }
+
+    public void removeBot(UUID id) {
+        update("DELETE FROM bots WHERE id = ?", id.toString());
+    }
+
+    public CompletableFuture<List<Mute>> mutes() {
+        return query("SELECT * FROM mutes", row -> new Mute(UUID.fromString(row.getString("id")), row.getLong("until"), row.getString("reason")));
+    }
+
+    public void saveMute(Mute mute) {
+        update("INSERT OR REPLACE INTO mutes (id, until, reason) VALUES (?, ?, ?)", mute.id().toString(), mute.until(), mute.reason());
+    }
+
+    public void removeMute(UUID id) {
+        update("DELETE FROM mutes WHERE id = ?", id.toString());
+    }
+
+    public void warn(UUID id, String reason) {
+        update("INSERT INTO warnings (player, at, reason) VALUES (?, ?, ?)", id.toString(), System.currentTimeMillis(), reason);
+    }
+
+    public CompletableFuture<Integer> countWarnings(UUID id) {
+        return query("SELECT COUNT(*) FROM warnings WHERE player = ?", row -> row.getInt(1), id.toString()).thenApply(List::getFirst);
+    }
+
+    public void checkFailed(UUID id, String address) {
+        update("INSERT INTO failures (player, address, at) VALUES (?, ?, ?)", id.toString(), address, System.currentTimeMillis());
+    }
+
+    public CompletableFuture<List<CheckFailure>> checkFailures(UUID id, String address, long since) {
+        return query("SELECT player, at FROM failures WHERE (player = ? OR address != '' AND address = ?) AND at > ? ORDER BY at DESC",
+            row -> new CheckFailure(UUID.fromString(row.getString("player")), row.getLong("at")), id.toString(), address, since);
+    }
+
     public void save(PlayerRecord player) {
         update("""
             INSERT INTO players (id, name, first_seen, last_seen, joins, playtime, address, trusted, verified)
@@ -154,6 +234,7 @@ public final class Store implements AutoCloseable {
     public void prune(int logDays, int networkDays) {
         long now = System.currentTimeMillis();
         update("DELETE FROM incidents WHERE at < ?", now - TimeUnit.DAYS.toMillis(logDays));
+        update("DELETE FROM failures WHERE at < ?", now - TimeUnit.DAYS.toMillis(1));
         update("DELETE FROM networks WHERE fetched < ?", now - TimeUnit.DAYS.toMillis(networkDays));
     }
 

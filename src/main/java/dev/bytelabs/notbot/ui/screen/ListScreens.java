@@ -1,8 +1,10 @@
 package dev.bytelabs.notbot.ui.screen;
 
 import dev.bytelabs.notbot.NotBot;
+import dev.bytelabs.notbot.data.BotMark;
 import dev.bytelabs.notbot.data.Incident;
 import dev.bytelabs.notbot.data.PlayerRecord;
+import dev.bytelabs.notbot.guard.ClassCCheck;
 import dev.bytelabs.notbot.join.Session;
 import dev.bytelabs.notbot.text.Icon;
 import dev.bytelabs.notbot.text.Text;
@@ -75,6 +77,19 @@ public final class ListScreens {
             finish(viewer, Screen.titled("ACTIVITY LOG").section(Icon.LOG, "Latest activity", lines), incidents.size(), page, this::log,
                 plugin.screens().dashboard()::open);
         });
+    }
+
+    public void bots(CommandSender viewer, int page) {
+        List<BotMark> marks = plugin.bots().local().stream().sorted(Comparator.comparingLong(BotMark::at).reversed()).toList();
+        Screen screen = Screen.titled("BOT ACCOUNTS").columns(1).section(Icon.BOT, "Marked accounts", List.of(
+            Text.of("<high>Class B<gray> · <accent>{count}<gray> marked on this server", "count", marks.size()),
+            Text.of("<high>Class B<gray> · <accent>{count}<gray> on the shared list", "count", plugin.bots().sharedCount()),
+            Text.of("<main>Class C<gray> · <accent>{count}<gray> banned on every NotBot server", "count", ClassCCheck.count())));
+        for (BotMark mark : slice(marks, page)) {
+            screen.button(Button.player(mark.name(), Text.of("<accent>{name}<gray> · <dim>{time}", "name", mark.name(), "time", Durations.ago(mark.at())),
+                Text.of("{reason}", "reason", mark.reason()), player -> plugin.screens().overview().open(player, mark.id())));
+        }
+        finish(viewer, screen, marks.size(), page, this::bots, plugin.screens().dashboard()::open);
     }
 
     private void players(CommandSender viewer, String title, String heading, List<PlayerRecord> players, int page,

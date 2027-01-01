@@ -3,10 +3,12 @@ package dev.bytelabs.notbot.guard;
 import com.destroystokyo.paper.event.server.PaperServerListPingEvent;
 import dev.bytelabs.notbot.NotBot;
 import dev.bytelabs.notbot.Settings;
+import dev.bytelabs.notbot.data.CheckFailure;
 import dev.bytelabs.notbot.data.Incident;
 import dev.bytelabs.notbot.data.PlayerRecord;
 import dev.bytelabs.notbot.lookup.NetworkInfo;
 import dev.bytelabs.notbot.util.Addresses;
+import dev.bytelabs.notbot.util.Durations;
 import dev.bytelabs.notbot.util.Names;
 import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
@@ -79,7 +81,11 @@ public final class Gate implements Listener {
                 refuse(event, refusal);
             }
         } catch (RuntimeException e) {
-            plugin.getLogger().log(Level.SEVERE, "Could not check " + event.getName() + ", letting them in", e);
+            boolean known = Bukkit.getOfflinePlayer(event.getUniqueId()).hasPlayedBefore();
+            plugin.getLogger().log(Level.SEVERE, "Could not check " + event.getName() + (known ? ", letting them in" : ", turning them away"), e);
+            if (!known) {
+                refuse(event, new Refusal("busy", "Could not be checked"));
+            }
         }
     }
 
@@ -136,6 +142,10 @@ public final class Gate implements Listener {
             }
         }
         boolean trusted = record.trusted() || offline.isOp();
+        long wait = trusted ? 0 : retryAfter(id, local || established ? "" : group, now, settings.checkRetry());
+        if (wait > 0) {
+            return new Refusal("retry", "Failed the human check recently", "time", Durations.format(wait / 1000 + 1));
+        }
         if (!trusted && settings.blockVpn() && settings.lookup() && !local) {
             CompletableFuture<Optional<NetworkInfo>> lookup = plugin.lookup().find(address);
             if (lookup.completeOnTimeout(Optional.empty(), 5, TimeUnit.SECONDS).join().filter(NetworkInfo::proxy).isPresent()) {
@@ -152,6 +162,15 @@ public final class Gate implements Listener {
             arrivals.put(id, arrival);
         }
         return null;
+    }
+
+    private long retryAfter(UUID id, String group, long now, int minutes) {
+        List<CheckFailure> failures = plugin.store().checkFailures(id, group, now - HumanCheck.DAY).orTimeout(5, TimeUnit.SECONDS).join();
+        if (failures.isEmpty()) {
+            return 0;
+        }
+        long pause = TimeUnit.MINUTES.toMillis(Math.min(60L, (long) minutes * failures.size()));
+        return failures.getFirst().at() + pause - now;
     }
 
     private long accounts(String group, UUID except, long now) {

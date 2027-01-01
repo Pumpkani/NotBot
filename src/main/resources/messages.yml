@@ -33,10 +33,10 @@ kick:
     <gray>Contact the staff if this is a mistake.
   check-failed: |-
     <main><b>CHECK FAILED</b>
-    <gray>That wasn't the right item. Join again for another try.
+    <gray>That wasn't the right item. Wait <accent>a few minutes<gray> and try again.
   check-timeout: |-
     <main><b>CHECK EXPIRED</b>
-    <gray>You ran out of time. Join again for another try.
+    <gray>You ran out of time. Wait <accent>a few minutes<gray> and try again.
   kicked: |-
     <main><b>KICKED</b>
     <gray>{reason}
@@ -44,3 +44,11 @@ kick:
     <main><b>BANNED</b>
     <gray>{reason}
     <gray>Length: <accent>{length}
+  retry: |-
+    <main><b>NOT YET</b>
+    <gray>The last human check wasn't passed.
+    <gray>Try again in <accent>{time}<gray>.
+  blacklisted: |-
+    <main><b>BLACKLISTED</b>
+    <gray>This account is on the NotBot blacklist
+    <gray>and can't join servers that use NotBot.

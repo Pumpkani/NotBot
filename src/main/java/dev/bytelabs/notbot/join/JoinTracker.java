@@ -5,6 +5,7 @@ import dev.bytelabs.notbot.Settings;
 import dev.bytelabs.notbot.data.Incident;
 import dev.bytelabs.notbot.data.PlayerRecord;
 import dev.bytelabs.notbot.guard.Arrival;
+import dev.bytelabs.notbot.guard.ClassCCheck;
 import dev.bytelabs.notbot.util.Addresses;
 import io.papermc.paper.event.player.AsyncChatEvent;
 import org.bukkit.Bukkit;
@@ -80,7 +81,9 @@ public final class JoinTracker implements Listener, Runnable {
         }
         CompletableFuture<Void> lookup = plugin.lookup().find(session.address()).thenAccept(found -> found.ifPresent(session::network));
         CompletableFuture<Void> related = plugin.store().related(session.id()).thenAccept(players -> session.related(players.size()));
-        Bukkit.getScheduler().runTaskLater(plugin, () -> plugin.then(CompletableFuture.allOf(lookup, related),
+        CompletableFuture<Void> blacklist = plugin.store().sharesAddress(session.id(), ClassCCheck.accounts())
+            .thenAccept(session::nearBlacklist);
+        Bukkit.getScheduler().runTaskLater(plugin, () -> plugin.then(CompletableFuture.allOf(lookup, related, blacklist),
             done -> analyse(player, session)), plugin.settings().alertDelay());
     }
 
@@ -91,7 +94,7 @@ public final class JoinTracker implements Listener, Runnable {
             return;
         }
         boolean unchecked = plugin.check().waiting(session.id());
-        plugin.check().forget(session.id());
+        plugin.check().left(session);
         if (unchecked || session.burst() && !session.record().verified() && plugin.settings().floodHideJoins()) {
             event.quitMessage(null);
         }
@@ -134,6 +137,7 @@ public final class JoinTracker implements Listener, Runnable {
         if (!session.burst()) {
             alert.send(player, session);
         }
+        judge(player, session);
     }
 
     @Override
@@ -142,8 +146,24 @@ public final class JoinTracker implements Listener, Runnable {
             Player player = Bukkit.getPlayer(session.id());
             if (player != null && session.analysed()) {
                 rescore(player, session);
-                enforce(player, session);
+                if (!enforce(player, session)) {
+                    judge(player, session);
+                }
             }
+        }
+    }
+
+    private void judge(Player player, Session session) {
+        int limit = plugin.settings().markRisk();
+        if (limit > 0 && session.risk().score() >= limit && !plugin.check().waiting(session.id()) && !session.record().trusted()
+            && !session.record().verified() && !player.hasPermission(NotBot.BYPASS) && !player.hasPermission(NotBot.ADMIN)) {
+            mark(session, "Risk score of " + session.risk().score());
+        }
+    }
+
+    public void mark(Session session, String reason) {
+        if (plugin.bots().find(session.id()).isEmpty()) {
+            alert.marked(plugin.bots().mark(session.id(), session.name(), reason));
         }
     }
 
@@ -157,7 +177,7 @@ public final class JoinTracker implements Listener, Runnable {
             session.firstJoin(), session.network(), sharing, session.related(), session.pinged(), Addresses.isRawHost(session.host()),
             player.getClientBrandName() != null, session.burst(), settings.suspiciousName(session.name()), session.similarNames(),
             !Bukkit.getOnlineMode() || player.getPlayerProfile().getTextures().getSkin() != null, idle, player.getClientViewDistance(),
-            session.recentJoins());
+            session.recentJoins(), plugin.bots().find(session.id()).isPresent(), session.nearBlacklist());
         session.risk(RiskScorer.score(facts, settings.weights()));
     }
 

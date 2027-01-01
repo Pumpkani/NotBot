@@ -24,6 +24,7 @@ public final class Session {
     private Risk risk = Risk.UNKNOWN;
     private HumanCheck.State check;
     private volatile int related;
+    private volatile boolean nearBlacklist;
     private volatile int messages;
     private int commands;
     private boolean moved;
@@ -121,6 +122,14 @@ public final class Session {
 
     public void related(int related) {
         this.related = related;
+    }
+
+    public boolean nearBlacklist() {
+        return nearBlacklist;
+    }
+
+    public void nearBlacklist(boolean nearBlacklist) {
+        this.nearBlacklist = nearBlacklist;
     }
 
     public int messages() {

@@ -23,6 +23,12 @@ public final class RiskScorer {
     }
 
     private Risk run(Facts facts) {
+        if (facts.knownBot()) {
+            add("known-bot", "Marked as a bot account before");
+        }
+        if (facts.blacklistedAddress()) {
+            add("blacklisted-address", "Shares an address with a blacklisted account");
+        }
         if (facts.network() != null && facts.network().proxy()) {
             add("vpn", "Uses a VPN or proxy");
         } else if (facts.network() != null && facts.network().hosting()) {

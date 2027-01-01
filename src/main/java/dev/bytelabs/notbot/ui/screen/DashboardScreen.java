@@ -59,6 +59,7 @@ public final class DashboardScreen {
                     open(player);
                 }))
             .button(Button.run(Icon.PURGE, "<main>Purge new players", "Remove everyone who joined recently", player -> plugin.screens().purge().open(player)))
+            .button(Button.run(Icon.BOT, "Bot accounts", "Accounts marked as bots", player -> plugin.screens().lists().bots(player, 0)))
             .button(Button.run(Icon.LOG, "Activity log", "Blocks, bans, checks and attacks", player -> plugin.screens().lists().log(player, 0)))
             .button(Button.run(Icon.SETTINGS, "Settings", "Change how NotBot protects the server", player -> plugin.screens().settings().open(player)))
             .button(Button.run(Icon.ALERT, muted ? "Turn on my alerts" : "Turn off my alerts", "Join overviews in your chat", player -> {
